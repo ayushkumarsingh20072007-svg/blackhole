@@ -1,0 +1,31 @@
+{
+  "name": "event-horizon-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "lint": "next lint",
+    "test": "node --test --experimental-strip-types tests/physics.test.ts tests/blackhole3d.test.ts tests/imaging.test.ts tests/spectral.test.ts tests/polarization.test.ts tests/plasma.test.ts tests/plasma_refraction.test.ts tests/magnetoionic_ray.test.ts tests/coupled_polarization.test.ts"
+  },
+  "dependencies": {
+    "@react-three/drei": "^9.122.0",
+    "@react-three/fiber": "^8.18.0",
+    "@types/three": "^0.187.0",
+    "lucide-react": "^0.469.0",
+    "next": "^14.2.24",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.10",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.3"
+  }
+}
