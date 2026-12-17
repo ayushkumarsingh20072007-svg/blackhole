@@ -33,6 +33,7 @@ export default function RelativisticCanvas({
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [dragStart, setDragStart] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [smoothInterpolation, setSmoothInterpolation] = useState<boolean>(true);
 
   // Map intensity and redshift to RGBA on client
   const renderCanvas = useCallback(() => {
@@ -180,22 +181,17 @@ export default function RelativisticCanvas({
     renderCanvas();
   }, [renderCanvas]);
 
-  // Convert client mouse coordinates to pixel coordinates
+  // Convert client mouse coordinates directly against scaled <canvas> bounding box
   const getPixelCoordinates = (e: React.MouseEvent<HTMLDivElement>): { x: number; y: number } | null => {
-    if (!containerRef.current || !imageResult) return null;
-    const rect = containerRef.current.getBoundingClientRect();
+    const canvas = canvasRef.current;
+    if (!canvas || !imageResult) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
     const nx = imageResult.nx;
     const ny = imageResult.ny;
 
-    // Account for zoom and pan centered in the viewport
-    const clickX = e.clientX - rect.left - rect.width / 2 - pan.x;
-    const clickY = e.clientY - rect.top - rect.height / 2 - pan.y;
-
-    const baseSize = Math.min(rect.width, rect.height) * 0.9;
-    const scaledSize = baseSize * zoom;
-
-    const normX = clickX / scaledSize + 0.5;
-    const normY = clickY / scaledSize + 0.5;
+    const normX = (e.clientX - rect.left) / rect.width;
+    const normY = (e.clientY - rect.top) / rect.height;
 
     const px = Math.floor(normX * nx);
     const py = Math.floor(normY * ny);
@@ -304,6 +300,7 @@ export default function RelativisticCanvas({
         </div>
 
         <button
+          type="button"
           onClick={onToggleOverlayGuides}
           className={`px-3 py-1 rounded-full border text-xs font-medium transition-colors flex items-center gap-1.5 ${
             showOverlayGuides
@@ -313,6 +310,19 @@ export default function RelativisticCanvas({
         >
           <Layers className="w-3.5 h-3.5" />
           {showOverlayGuides ? "Guides ON" : "Guides OFF"}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSmoothInterpolation((s) => !s)}
+          className={`px-3 py-1 rounded-full border text-xs font-mono transition-colors ${
+            smoothInterpolation
+              ? "bg-cyan-950/70 border-cyan-500/40 text-cyan-300"
+              : "bg-slate-900/80 border-slate-700/60 text-slate-300 hover:text-white"
+          }`}
+          title="Switch between smooth display interpolation and raw simulation grid pixels"
+        >
+          {smoothInterpolation ? "Smooth Upscale" : "Raw Pixels"}
         </button>
       </div>
 
@@ -381,27 +391,35 @@ export default function RelativisticCanvas({
         )}
 
         <div
-          className="relative transition-transform duration-75"
+          className="relative transition-transform duration-75 w-[min(90%,500px)] aspect-square"
           style={{
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
-            imageRendering: "pixelated",
           }}
         >
           <canvas
             ref={canvasRef}
-            className="rounded-xl shadow-2xl border border-slate-800/80 max-w-[500px] max-h-[500px] w-auto h-auto object-contain"
-            style={{ imageRendering: "pixelated" }}
+            className="w-full h-full block rounded-xl shadow-2xl border border-slate-800/80"
+            style={{ imageRendering: smoothInterpolation ? "auto" : "pixelated" }}
           />
 
           {/* Optional Scientific Overlay Guides */}
-          {showOverlayGuides && (
+          {showOverlayGuides && imageResult && (
             <div className="absolute inset-0 pointer-events-none">
-              {/* Critical Schwarzschild Shadow Reference Circle: b = 3*sqrt(3) ~ 5.2 rg */}
-              <div
-                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-red-500/40 pointer-events-none"
-                style={{ width: "43%", height: "43%" }}
-                title="Critical Schwarzschild Shadow Circle (b = 3√3 r_g)"
-              />
+              {/* Critical Schwarzschild Shadow Reference Circle: diameter 2*sqrt(27) ~ 10.3923 rg */}
+              {(() => {
+                const spanRg =
+                  imageResult.alphas.length > 1
+                    ? Math.abs(imageResult.alphas[imageResult.alphas.length - 1] - imageResult.alphas[0])
+                    : 24.0;
+                const shadowPct = Math.min(95, Math.max(8, (10.3923048 / Math.max(1e-3, spanRg)) * 100));
+                return (
+                  <div
+                    className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-dashed border-red-500/45 pointer-events-none"
+                    style={{ width: `${shadowPct}%`, height: `${shadowPct}%` }}
+                    title="Critical Schwarzschild Shadow Circle (b = 3√3 r_g)"
+                  />
+                );
+              })()}
               {/* Celestial Coordinate Crosshairs */}
               <div className="absolute left-0 right-0 top-1/2 h-[1px] bg-sky-500/20" />
               <div className="absolute top-0 bottom-0 left-1/2 w-[1px] bg-sky-500/20" />
